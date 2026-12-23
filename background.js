@@ -200,6 +200,50 @@ function fileName(clip) {
   return `${clean(clip.channel).replace(/^\.+/, "") || "Twitch"} - ${title}.mp4`;
 }
 
+// When another extension (a download manager, for example) listens for file names,
+// Chrome ignores the name given to downloads.download() and saves "index.mp4".
+// Two things together keep the right name:
+//  1. We answer that event too. This wins if we were installed after the other one.
+//  2. Otherwise Chrome uses the server's name, so we ask the video server to send ours.
+// The listener is attached only while one of our downloads is starting.
+const pendingNames = new Map(); // url -> filename
+
+function nameDownload(item, suggest) {
+  const filename = item.byExtensionId === chrome.runtime.id && pendingNames.get(item.url);
+  if (filename) suggest({ filename, conflictAction: "uniquify" });
+}
+
+/** Adds the server-side file name, or returns the plain link if the server rejects it. */
+async function withServerName(url, filename) {
+  const name = encodeURIComponent(filename.split("/").pop())
+    .replace(/['()*!]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+  const named = new URL(`${url}&response-content-disposition=${encodeURIComponent(`attachment; filename*=UTF-8''${name}`)}`).href; // same form Chrome reports back
+  try {
+    const res = await fetch(named, { method: "HEAD", signal: AbortSignal.timeout(5000) });
+    return res.ok ? named : url;
+  } catch { return url; }
+}
+
+async function downloadAs(options) {
+  options = { ...options, url: await withServerName(options.url, options.filename) };
+  const event = chrome.downloads.onDeterminingFilename;
+  pendingNames.set(options.url, options.filename);
+  if (!event.hasListener(nameDownload)) event.addListener(nameDownload);
+  try {
+    const id = await chrome.downloads.download(options);
+    // The promise can resolve before the name is settled, so wait for it.
+    for (let i = 0; i < 150; i++) {
+      const [item] = await chrome.downloads.search({ id });
+      if (!item || item.filename || item.state !== "in_progress") break;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    return id;
+  } finally {
+    pendingNames.delete(options.url);
+    if (!pendingNames.size) event.removeListener(nameDownload);
+  }
+}
+
 async function startDownload(slug, key, fresh = false) {
   await ready;
   const running = jobs.find((j) => j.slug === slug && j.key === key && Core.isActive(j));
@@ -224,10 +268,10 @@ async function startDownload(slug, key, fresh = false) {
     const { saveAs } = await Core.getPrefs();
     const options = { url: q.url, saveAs, conflictAction: "uniquify" };
     try {
-      job.downloadId = await chrome.downloads.download({ ...options, filename: `${FOLDER}/${fileName(clip)}` });
+      job.downloadId = await downloadAs({ ...options, filename: `${FOLDER}/${fileName(clip)}` });
     } catch (e) {
       if (!/filename/i.test(e.message)) throw e;
-      job.downloadId = await chrome.downloads.download({ ...options, filename: `${FOLDER}/${clip.slug}.mp4` });
+      job.downloadId = await downloadAs({ ...options, filename: `${FOLDER}/${clip.slug}.mp4` });
     }
     job.state = "downloading";
   } catch (e) {

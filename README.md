@@ -9,6 +9,7 @@
 ## Use
 - Open a clip. The toolbar icon shows a badge and a **Download clip** button appears on the page.
 - Pick a quality and download. Files go to `Downloads/Twitch Clips/` as `Channel - Clip title.mp4`.
+  If another extension that manages downloads was installed after this one, Chrome skips the subfolder and saves to `Downloads/`; the name stays the same.
 - You can close the popup or the Twitch tab; the download continues as long as Chrome is open.
 - Clips embedded on other websites are detected too. Or paste a link into the popup.
 
