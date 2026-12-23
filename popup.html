@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Clip Catcher</title>
+  <link rel="stylesheet" href="lib/card.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/48.png" alt="" width="22" height="22">
+    <h1>Clip Catcher</h1>
+    <button type="button" id="settings-btn" class="icon-btn" title="Settings" aria-label="Settings" aria-expanded="false" aria-controls="settings"></button>
+  </header>
+
+  <div id="settings" hidden>
+    <label><span>Show the download button on Twitch</span><input type="checkbox" class="switch" id="pref-button"></label>
+    <label><span>Ask where to save each clip</span><input type="checkbox" class="switch" id="pref-saveAs"></label>
+  </div>
+
+  <main>
+    <div id="pager" hidden></div>
+    <div id="clip"></div>
+    <form id="paste" novalidate>
+      <label for="link">Paste a clip link</label>
+      <div class="paste-row">
+        <input id="link" type="text" placeholder="twitch.tv/channel/clip/…" autocomplete="off" spellcheck="false">
+        <button class="secondary">Get clip</button>
+      </div>
+      <p class="error" id="paste-error" role="alert"></p>
+    </form>
+  </main>
+
+  <section id="downloads" hidden>
+    <div class="list-head"><h2>Downloads</h2><button type="button" id="clear">Clear finished</button></div>
+    <ul id="list"></ul>
+  </section>
+
+  <script src="lib/core.js"></script>
+  <script src="lib/card.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
